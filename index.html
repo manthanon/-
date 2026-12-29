@@ -140,7 +140,7 @@
         <div class="flex items-center gap-2 sm:gap-3">
             <!-- แสดงข้อปัจจุบัน -->
             <div id="questionBadge" class="px-3 py-1.5 rounded-full bg-slate-800 border border-amber-500/40 text-amber-300 font-semibold text-sm sm:text-base">
-                ข้อที่ 1 / 2
+                ข้อที่ 1 / 6
             </div>
 
             <!-- จำนวนป้ายที่เปิดแล้ว -->
@@ -332,46 +332,46 @@
             });
         }
 
-        // ข้อมูลคำถามทั้งหมด (ผูกกับไฟล์รูปที่อัปโหลดไว้ในโฟลเดอร์เดียวกันบน GitHub)
+        // ข้อมูลคำถามทั้งหมด (ตรงกับชื่อไฟล์รูปที่อัปโหลดไว้บน GitHub)
         let questions = [
             {
                 id: 'q1',
-                src: '13166.jpg',
+                src: '183064_0.jpg',
                 answer: 'ลุงสันติ',
                 openedTiles: new Set(),
                 isRevealed: false
             },
             {
                 id: 'q2',
-                src: '13165.jpg',
+                src: '183065_0.jpg',
                 answer: 'อาจ๋าย',
                 openedTiles: new Set(),
                 isRevealed: false
             },
             {
                 id: 'q3',
-                src: '13164.jpg',
+                src: '183066_0.jpg',
                 answer: 'ยายเขียม',
                 openedTiles: new Set(),
                 isRevealed: false
             },
             {
                 id: 'q4',
-                src: '13168.jpg',
+                src: '183067_0.jpg',
                 answer: 'น้องลำใย',
                 openedTiles: new Set(),
                 isRevealed: false
             },
             {
                 id: 'q5',
-                src: '13167.jpg',
+                src: '183068_0.jpg',
                 answer: 'น้องพีท',
                 openedTiles: new Set(),
                 isRevealed: false
             },
             {
                 id: 'q6',
-                src: '13170.jpg',
+                src: '183069_0.jpg',
                 answer: 'ป้าติ๊ว',
                 openedTiles: new Set(),
                 isRevealed: false
@@ -422,7 +422,7 @@
         function renderBoard() {
             if (questions.length === 0) {
                 imageErrorMsg.classList.add('hidden');
-                targetImage.src = createSampleSvg('ยังไม่มีรูปภาพ', 'กรุณาอัปโหลดรูปภาพในแผงควบคุม', '🖼️', '#1e293b', '#0f172a');
+                targetImage.src = '';
                 gridOverlay.innerHTML = '';
                 answerBanner.classList.add('hidden');
                 questionBadge.textContent = 'ข้อที่ 0 / 0';
@@ -644,13 +644,6 @@
             if (files.length === 0) return;
 
             showToast(`กำลังประมวลผลรูปภาพ ${files.length} รูป...`);
-
-            // ถ้ายังมีแค่รูปตัวอย่างตั้งต้น ให้ล้างออกอัตโนมัติเมื่ออัปโหลดรูปจริงครั้งแรก
-            const onlySamples = questions.length > 0 && questions.every(q => q.id.startsWith('sample-'));
-            if (onlySamples) {
-                questions = [];
-                currentIndex = 0;
-            }
 
             const startIdx = questions.length;
             let successCount = 0;
