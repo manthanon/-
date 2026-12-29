@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>เกมแฟนพันธุ์แท้ - เปิดแผ่นป้ายทายภาพ 5x5 (งานปีใหม่)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Kanit สำหรับภาษาไทยที่สวย ทันสมัย อ่านง่ายบนจอใหญ่ -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Kanit', sans-serif;
+            background: radial-gradient(circle at top center, #1e293b 0%, #0f172a 55%, #020617 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* เอฟเฟกต์แผ่นป้าย 5x5 */
+        .tile-container {
+            perspective: 1000px;
+        }
+
+        .tile {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.65s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.45s ease;
+            transform-style: preserve-3d;
+            cursor: pointer;
+        }
+
+        .tile:hover:not(.opened) {
+            transform: scale(1.04);
+            z-index: 10;
+            filter: brightness(1.12);
+        }
+
+        .tile:active:not(.opened) {
+            transform: scale(0.96);
+        }
+
+        .tile.opened {
+            transform: rotateY(180deg) scale(0.8);
+            opacity: 0;
+            pointer-events: none;
+            visibility: hidden;
+        }
+
+        .tile-front {
+            background: linear-gradient(135deg, #d97706 0%, #f59e0b 45%, #b45309 100%);
+            border: 1px solid rgba(253, 230, 138, 0.55);
+            box-sizing: border-box;
+            border-radius: 0px;
+            box-shadow: inset 0 1px 4px rgba(255, 255, 255, 0.35);
+            backface-visibility: hidden;
+        }
+
+        /* ปุ่มสไตล์งานปีใหม่ */
+        .btn-gold {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+            transition: all 0.2s ease;
+        }
+        .btn-gold:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
+        }
+        .btn-gold:active {
+            transform: translateY(0);
+        }
+
+        /* แอนิเมชันเฉลย */
+        @keyframes popIn {
+            0% { transform: scale(0.7) translateY(20px); opacity: 0; }
+            70% { transform: scale(1.05) translateY(-4px); opacity: 1; }
+            100% { transform: scale(1) translateY(0); opacity: 1; }
+        }
+        .animate-pop-in {
+            animation: popIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+        }
+
+        /* พลุกระดาษ Canvas */
+        #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        /* Scrollbar สวยๆ สำหรับแผงควบคุม */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+
+        /* ซ่อนแผงควบคุม */
+        .control-panel-hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Canvas สำหรับพลุกระดาษ -->
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- ส่วนหัว (Header) -->
+    <header class="w-full px-4 py-3 bg-slate-900/80 backdrop-blur-md border-b border-amber-500/30 flex flex-wrap items-center justify-between gap-3 z-20">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/30">
+                <svg class="w-6 h-6 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 3l2.6 5.3 5.9.9-4.3 4.2 1 5.9L12 16.5l-5.2 2.8 1-5.9-4.3-4.2 5.9-.9L12 3z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold tracking-wide bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
+                    แฟนพันธุ์แท้ • เปิดแผ่นป้ายทายภาพ
+                </h1>
+                <p class="text-xs text-amber-200/70 -mt-1">กิจกรรมงานปีใหม่ • ตาราง 5×5 (25 แผ่นป้าย)</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 sm:gap-3">
+            <!-- แสดงข้อปัจจุบัน -->
+            <div id="questionBadge" class="px-3 py-1.5 rounded-full bg-slate-800 border border-amber-500/40 text-amber-300 font-semibold text-sm sm:text-base">
+                ข้อที่ 1 / 2
+            </div>
+
+            <!-- จำนวนป้ายที่เปิดแล้ว -->
+            <div id="openedCountBadge" class="hidden sm:flex px-3 py-1.5 rounded-full bg-slate-800/80 border border-slate-600 text-slate-200 text-sm">
+                เปิดแล้ว: <span id="openedCount" class="font-bold text-amber-400 mx-1">0</span>/25
+            </div>
+
+            <!-- ปุ่มเปิด/ปิดเสียง -->
+            <button id="toggleSoundBtn" title="เปิด/ปิดเสียง" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-400 transition">
+                <svg id="soundIconOn" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+                </svg>
+                <svg id="soundIconOff" class="w-5 h-5 hidden text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
+                </svg>
+            </button>
+
+            <!-- ปุ่มเต็มจอ -->
+            <button id="fullscreenBtn" title="เปิดแบบเต็มจอ" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 transition">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>
+                </svg>
+            </button>
+
+            <!-- ปุ่มซ่อน/แสดงแผงควบคุม -->
+            <button id="togglePanelBtn" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 font-semibold text-sm flex items-center gap-1.5 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
+                </svg>
+                <span id="togglePanelText">ซ่อนแผงควบคุม</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- พื้นที่หลัก (Main Layout) -->
+    <main class="flex-1 flex flex-col lg:flex-row gap-4 p-3 sm:p-5 max-w-[1600px] w-full mx-auto items-center lg:items-stretch justify-center">
+        
+        <!-- โซนเวทีเล่นเกม (Game Board Stage) -->
+        <section class="flex-1 flex flex-col items-center justify-center w-full min-h-[60vh]">
+            
+            <!-- กรอบกระดานภาพและตาราง 5x5 -->
+            <div class="relative w-full max-w-[680px] aspect-square rounded-3xl overflow-hidden shadow-2xl shadow-black/80 border-4 border-amber-400/70 bg-slate-900">
+                <!-- รูปภาพเป้าหมาย -->
+                <img id="targetImage" src="" alt="ภาพปริศนา" class="absolute inset-0 w-full h-full object-cover transition-transform duration-700" style="z-index: 1; display: block;">
+                
+                <!-- ข้อความแจ้งเตือนกรณีโหลดรูปไม่สำเร็จ -->
+                <div id="imageErrorMsg" class="hidden absolute inset-0 flex flex-col items-center justify-center bg-slate-900/95 text-rose-300 p-6 text-center" style="z-index: 1;">
+                    <svg class="w-12 h-12 mb-2 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    <p class="font-bold text-base">ไม่สามารถแสดงรูปภาพนี้ได้</p>
+                    <p class="text-xs text-slate-400 mt-1">กรุณาลองอัปโหลดไฟล์รูป JPG หรือ PNG ใหม่อีกครั้ง</p>
+                </div>
+
+                <!-- ตารางแผ่นป้าย 5x5 (25 ช่อง) -->
+                <div id="gridOverlay" class="absolute inset-0 grid grid-cols-5 grid-rows-5 gap-0 p-0 bg-transparent" style="z-index: 2;">
+                    <!-- แผ่นป้าย 1-25 จะถูกสร้างด้วย JavaScript -->
+                </div>
+
+                <!-- แบนเนอร์เฉลยทับด้านล่าง -->
+                <div id="answerBanner" class="hidden absolute inset-x-4 bottom-4 bg-gradient-to-r from-amber-600/95 via-yellow-500/95 to-amber-600/95 border-2 border-white/80 rounded-2xl p-4 sm:p-5 text-center shadow-2xl backdrop-blur-sm animate-pop-in" style="z-index: 3;">
+                    <div class="text-xs sm:text-sm font-bold uppercase tracking-widest text-slate-900/80 mb-0.5">✨ เฉลยคือ ✨</div>
+                    <div id="answerText" class="text-2xl sm:text-4xl font-extrabold text-slate-950 drop-shadow-sm"></div>
+                </div>
+            </div>
+
+            <!-- ปุ่มควบคุมด่วนใต้กระดาน (ใช้งานง่ายแม้ตอนซ่อนแผงควบคุม) -->
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 w-full max-w-[680px]">
+                <button id="prevBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                    ข้อก่อนหน้า
+                </button>
+
+                <button id="revealBtn" class="btn-gold px-6 py-2.5 rounded-xl text-slate-950 font-extrabold text-base sm:text-lg flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    เฉลย (เปิดทั้งหมด)
+                </button>
+
+                <button id="resetBtn" class="px-4 py-2.5 rounded-xl bg-rose-600/90 hover:bg-rose-500 border border-rose-400/50 text-white font-semibold flex items-center gap-1.5 transition">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                    รีเซ็ตข้อนี้
+                </button>
+
+                <button id="nextBtn" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-semibold flex items-center gap-1.5 transition disabled:opacity-40 disabled:cursor-not-allowed">
+                    ข้อถัดไป
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+            </div>
+        </section>
+
+        <!-- แผงควบคุมสำหรับผู้จัดงาน (Organizer Panel) -->
+        <aside id="controlPanel" class="w-full lg:w-[380px] bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-3xl p-4 sm:p-5 flex flex-col gap-4 shadow-2xl max-h-[85vh]">
+            <div class="flex items-center justify-between border-b border-slate-700 pb-3">
+                <h2 class="text-lg font-bold text-amber-300 flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                    </svg>
+                    จัดการรูปภาพและเฉลย
+                </h2>
+                <button id="clearAllBtn" class="text-xs text-rose-400 hover:text-rose-300 underline">ลบทั้งหมด</button>
+            </div>
+
+            <!-- ปุ่มอัปโหลดรูปภาพหลายรูป -->
+            <div>
+                <label for="imageUpload" class="w-full cursor-pointer flex flex-col items-center justify-center gap-2 border-2 border-dashed border-amber-400/50 hover:border-amber-300 bg-amber-500/10 hover:bg-amber-500/15 rounded-2xl p-4 transition text-center">
+                    <svg class="w-8 h-8 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                    </svg>
+                    <div>
+                        <span class="text-amber-300 font-bold text-sm">คลิกเพื่ออัปโหลดรูปภาพ</span>
+                        <p class="text-xs text-slate-300 mt-0.5">เลือกทีเดียวได้หลายรูป (JPG, PNG)</p>
+                    </div>
+                </label>
+                <input type="file" id="imageUpload" accept="image/*" multiple class="hidden">
+            </div>
+
+            <!-- รายการข้อทั้งหมด -->
+            <div class="flex-1 overflow-y-auto pr-1 space-y-2.5" id="questionList">
+                <!-- รายการรูปและช่องกรอกเฉลยจะแสดงตรงนี้ -->
+            </div>
+
+            <div class="text-xs text-slate-400 bg-slate-800/70 rounded-xl p-3 border border-slate-700/60">
+                💡 <b>เคล็ดลับ:</b> ระบบจะใช้ชื่อไฟล์รูปเป็นเฉลยอัตโนมัติ คุณสามารถแก้ชื่อเฉลยในช่องด้านบนได้เลย และกด <b>"ซ่อนแผงควบคุม"</b> ก่อนเปิดขึ้นจอทีวีครับ
+            </div>
+        </aside>
+    </main>
+
+    <!-- กล่องแจ้งเตือนแบบสวยงาม (แทน alert) -->
+    <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-800 border border-amber-400/60 text-amber-200 px-5 py-2.5 rounded-full shadow-2xl font-medium text-sm opacity-0 pointer-events-none transition-opacity duration-300 z-50"></div>
+
+    <script>
+        // ==========================================
+        // 1. ระบบเสียงเอฟเฟกต์ (Web Audio API)
+        // ==========================================
+        let audioCtx = null;
+        let soundEnabled = true;
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        // เสียงเปิดแผ่นป้าย (สั้นๆ ใสๆ น่าตื่นเต้น)
+        function playTileSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(520, now);
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.08);
+            osc.frequency.exponentialRampToValueAtTime(1040, now + 0.14);
+
+            gain.gain.setValueAtTime(0.25, now);
+            gain.gain.exponentialRampToValueAtTime(0.01, now + 0.18);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.18);
+        }
+
+        // เสียงเฉลย (คอร์ดแฟนแฟร์ฉลอง)
+        function playRevealSound() {
+            if (!soundEnabled) return;
+            initAudio();
+            const now = audioCtx.currentTime;
+            const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+            notes.forEach((freq, idx) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = idx === notes.length - 1 ? 'triangle' : 'sine';
+                osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+
+                gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+                gain.gain.linearRampToValueAtTime(0.22, now + idx * 0.09 + 0.03);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.9);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now + idx * 0.09);
+                osc.stop(now + idx * 0.09 + 0.95);
+            });
+        }
+
+        // ==========================================
+        // 2. รูปตัวอย่างตั้งต้น (SVG Data URI ทำงานออฟไลน์ 100%)
+        // ==========================================
+        function createSampleSvg(title, subtitle, emoji, bg1, bg2) {
+            const svg = `
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
+                <defs>
+                    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stop-color="${bg1}"/>
+                        <stop offset="100%" stop-color="${bg2}"/>
+                    </linearGradient>
+                </defs>
+                <rect width="800" height="800" fill="url(#bg)"/>
+                <circle cx="400" cy="360" r="240" fill="rgba(255,255,255,0.12)"/>
+                <circle cx="400" cy="360" r="180" fill="rgba(255,255,255,0.18)"/>
+                <text x="400" y="425" font-size="220" text-anchor="middle">${emoji}</text>
+                <text x="400" y="650" font-family="Kanit, sans-serif" font-size="56" font-weight="800" fill="#ffffff" text-anchor="middle">${title}</text>
+                <text x="400" y="710" font-family="Kanit, sans-serif" font-size="30" fill="rgba(255,255,255,0.85)" text-anchor="middle">${subtitle}</text>
+            </svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+
+        // ข้อมูลคำถามทั้งหมด
+        let questions = [
+            {
+                id: 'sample-1',
+                src: createSampleSvg('สวัสดีปีใหม่ 2570', 'ตัวอย่างที่ 1 (อัปโหลดรูปจริงได้เลย)', '🎉', '#0f766e', '#115e59'),
+                answer: 'สวัสดีปีใหม่ 2570',
+                openedTiles: new Set(),
+                isRevealed: false
+            },
+            {
+                id: 'sample-2',
+                src: createSampleSvg('ของขวัญปีใหม่', 'ตัวอย่างที่ 2 (อัปโหลดรูปจริงได้เลย)', '🎁', '#7c2d12', '#c2410c'),
+                answer: 'กล่องของขวัญปีใหม่',
+                openedTiles: new Set(),
+                isRevealed: false
+            }
+        ];
+
+        let currentIndex = 0;
+
+        // ==========================================
+        // 3. อ้างอิง DOM Elements
+        // ==========================================
+        const targetImage = document.getElementById('targetImage');
+        const imageErrorMsg = document.getElementById('imageErrorMsg');
+        const gridOverlay = document.getElementById('gridOverlay');
+        const answerBanner = document.getElementById('answerBanner');
+        const answerText = document.getElementById('answerText');
+        const questionBadge = document.getElementById('questionBadge');
+        const openedCountEl = document.getElementById('openedCount');
+        const prevBtn = document.getElementById('prevBtn');
+        const nextBtn = document.getElementById('nextBtn');
+        const revealBtn = document.getElementById('revealBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const imageUpload = document.getElementById('imageUpload');
+        const questionList = document.getElementById('questionList');
+        const clearAllBtn = document.getElementById('clearAllBtn');
+        const toggleSoundBtn = document.getElementById('toggleSoundBtn');
+        const soundIconOn = document.getElementById('soundIconOn');
+        const soundIconOff = document.getElementById('soundIconOff');
+        const fullscreenBtn = document.getElementById('fullscreenBtn');
+        const togglePanelBtn = document.getElementById('togglePanelBtn');
+        const togglePanelText = document.getElementById('togglePanelText');
+        const controlPanel = document.getElementById('controlPanel');
+        const toast = document.getElementById('toast');
+
+        let toastTimer = null;
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.remove('opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('opacity-0');
+            }, 2500);
+        }
+
+        // ==========================================
+        // 4. ฟังก์ชันหลักในการแสดงผลเกม
+        // ==========================================
+        function renderBoard() {
+            if (questions.length === 0) {
+                imageErrorMsg.classList.add('hidden');
+                targetImage.src = createSampleSvg('ยังไม่มีรูปภาพ', 'กรุณาอัปโหลดรูปภาพในแผงควบคุม', '🖼️', '#1e293b', '#0f172a');
+                gridOverlay.innerHTML = '';
+                answerBanner.classList.add('hidden');
+                questionBadge.textContent = 'ข้อที่ 0 / 0';
+                openedCountEl.textContent = '0';
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                return;
+            }
+
+            const q = questions[currentIndex];
+            imageErrorMsg.classList.add('hidden');
+            targetImage.onerror = () => {
+                imageErrorMsg.classList.remove('hidden');
+            };
+            targetImage.onload = () => {
+                imageErrorMsg.classList.add('hidden');
+            };
+            targetImage.src = q.src;
+
+            // อัปเดตสถานะหัวข้อ
+            questionBadge.textContent = `ข้อที่ ${currentIndex + 1} / ${questions.length}`;
+            openedCountEl.textContent = q.openedTiles.size;
+            prevBtn.disabled = currentIndex === 0;
+            nextBtn.disabled = currentIndex === questions.length - 1;
+
+            // สร้างแผ่นป้าย 1-25
+            gridOverlay.innerHTML = '';
+            for (let i = 1; i <= 25; i++) {
+                const container = document.createElement('div');
+                container.className = 'tile-container w-full h-full';
+
+                const tile = document.createElement('button');
+                tile.type = 'button';
+                tile.className = 'tile tile-front flex items-center justify-center text-slate-950 font-extrabold text-xl sm:text-3xl md:text-4xl drop-shadow';
+                if (q.openedTiles.has(i) || q.isRevealed) {
+                    tile.classList.add('opened');
+                }
+                tile.textContent = i;
+                tile.setAttribute('aria-label', `เปิดแผ่นป้ายหมายเลข ${i}`);
+
+                tile.addEventListener('click', () => {
+                    if (!q.openedTiles.has(i) && !q.isRevealed) {
+                        q.openedTiles.add(i);
+                        tile.classList.add('opened');
+                        openedCountEl.textContent = q.openedTiles.size;
+                        playTileSound();
+                    }
+                });
+
+                container.appendChild(tile);
+                gridOverlay.appendChild(container);
+            }
+
+            // แสดง/ซ่อนเฉลย
+            if (q.isRevealed) {
+                answerText.textContent = q.answer || `ข้อที่ ${currentIndex + 1}`;
+                answerBanner.classList.remove('hidden');
+            } else {
+                answerBanner.classList.add('hidden');
+            }
+        }
+
+        function renderQuestionList() {
+            questionList.innerHTML = '';
+            questions.forEach((q, idx) => {
+                const item = document.createElement('div');
+                const isActive = idx === currentIndex;
+                item.className = `flex items-center gap-2.5 p-2 rounded-2xl border transition cursor-pointer ${
+                    isActive
+                        ? 'bg-amber-500/15 border-amber-400/70'
+                        : 'bg-slate-800/60 border-slate-700 hover:border-slate-500'
+                }`;
+
+                // รูปขนาดย่อ
+                const thumb = document.createElement('img');
+                thumb.src = q.src;
+                thumb.className = 'w-12 h-12 rounded-xl object-cover shrink-0 border border-slate-600';
+                thumb.addEventListener('click', () => {
+                    currentIndex = idx;
+                    renderBoard();
+                    renderQuestionList();
+                });
+
+                // ช่องแก้ชื่อเฉลย
+                const infoDiv = document.createElement('div');
+                infoDiv.className = 'flex-1 min-w-0';
+
+                const label = document.createElement('div');
+                label.className = 'text-xs text-amber-300 font-semibold mb-0.5';
+                label.textContent = `ข้อที่ ${idx + 1}`;
+
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.value = q.answer;
+                input.placeholder = 'พิมพ์ชื่อ/เฉลย...';
+                input.className = 'w-full bg-slate-950/70 border border-slate-600 focus:border-amber-400 rounded-lg px-2 py-1 text-sm text-white outline-none';
+                input.addEventListener('input', (e) => {
+                    q.answer = e.target.value;
+                    if (idx === currentIndex && q.isRevealed) {
+                        answerText.textContent = q.answer || `ข้อที่ ${currentIndex + 1}`;
+                    }
+                });
+                input.addEventListener('click', (e) => e.stopPropagation());
+
+                infoDiv.appendChild(label);
+                infoDiv.appendChild(input);
+
+                // ปุ่มลบข้อนี้
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.title = 'ลบรูปนี้';
+                delBtn.className = 'p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0';
+                delBtn.innerHTML = `<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>`;
+                delBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    questions.splice(idx, 1);
+                    if (currentIndex >= questions.length) {
+                        currentIndex = Math.max(0, questions.length - 1);
+                    }
+                    renderBoard();
+                    renderQuestionList();
+                });
+
+                item.appendChild(thumb);
+                item.appendChild(infoDiv);
+                item.appendChild(delBtn);
+
+                item.addEventListener('click', () => {
+                    currentIndex = idx;
+                    renderBoard();
+                    renderQuestionList();
+                });
+
+                questionList.appendChild(item);
+            });
+        }
+
+        // ==========================================
+        // 5. Event Listeners สำหรับปุ่มควบคุม
+        // ==========================================
+        prevBtn.addEventListener('click', () => {
+            if (currentIndex > 0) {
+                currentIndex--;
+                renderBoard();
+                renderQuestionList();
+            }
+        });
+
+        nextBtn.addEventListener('click', () => {
+            if (currentIndex < questions.length - 1) {
+                currentIndex++;
+                renderBoard();
+                renderQuestionList();
+            }
+        });
+
+        revealBtn.addEventListener('click', () => {
+            if (questions.length === 0) return;
+            const q = questions[currentIndex];
+            if (!q.isRevealed) {
+                q.isRevealed = true;
+                for (let i = 1; i <= 25; i++) q.openedTiles.add(i);
+                renderBoard();
+                playRevealSound();
+                launchConfetti();
+            }
+        });
+
+        resetBtn.addEventListener('click', () => {
+            if (questions.length === 0) return;
+            const q = questions[currentIndex];
+            q.openedTiles.clear();
+            q.isRevealed = false;
+            renderBoard();
+            showToast('รีเซ็ตแผ่นป้ายข้อนี้แล้ว');
+        });
+
+        // อัปโหลดรูปภาพ (หลายรูปพร้อมกัน) พร้อมย่อขนาดผ่าน Canvas เพื่อความเสถียรบนมือถือ
+        function compressImageFile(file, maxSize = 1280, quality = 0.85) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('อ่านไฟล์ไม่สำเร็จ'));
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('โหลดรูปภาพไม่สำเร็จ'));
+                    img.onload = () => {
+                        let w = img.width;
+                        let h = img.height;
+                        if (w > maxSize || h > maxSize) {
+                            if (w >= h) {
+                                h = Math.round((h * maxSize) / w);
+                                w = maxSize;
+                            } else {
+                                w = Math.round((w * maxSize) / h);
+                                h = maxSize;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = w;
+                        canvas.height = h;
+                        const ctx2d = canvas.getContext('2d');
+                        ctx2d.fillStyle = '#0f172a';
+                        ctx2d.fillRect(0, 0, w, h);
+                        ctx2d.drawImage(img, 0, 0, w, h);
+                        try {
+                            resolve(canvas.toDataURL('image/jpeg', quality));
+                        } catch (err) {
+                            resolve(ev.target.result);
+                        }
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        imageUpload.addEventListener('change', async (e) => {
+            const files = Array.from(e.target.files);
+            if (files.length === 0) return;
+
+            showToast(`กำลังประมวลผลรูปภาพ ${files.length} รูป...`);
+
+            // ถ้ายังมีแค่รูปตัวอย่างตั้งต้น ให้ล้างออกอัตโนมัติเมื่ออัปโหลดรูปจริงครั้งแรก
+            const onlySamples = questions.length > 0 && questions.every(q => q.id.startsWith('sample-'));
+            if (onlySamples) {
+                questions = [];
+                currentIndex = 0;
+            }
+
+            const startIdx = questions.length;
+            let successCount = 0;
+            let failCount = 0;
+
+            for (const file of files) {
+                try {
+                    const dataUrl = await compressImageFile(file, 1280, 0.85);
+                    const cleanName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+                    questions.push({
+                        id: 'img-' + Date.now() + '-' + Math.random().toString(36).slice(2),
+                        src: dataUrl,
+                        answer: cleanName,
+                        openedTiles: new Set(),
+                        isRevealed: false
+                    });
+                    successCount++;
+                } catch (err) {
+                    failCount++;
+                }
+            }
+
+            if (successCount > 0) {
+                currentIndex = startIdx;
+                renderBoard();
+                renderQuestionList();
+                showToast(failCount > 0
+                    ? `อัปโหลดสำเร็จ ${successCount} รูป (ผิดพลาด ${failCount} รูป)`
+                    : `อัปโหลดสำเร็จ ${successCount} รูป`);
+            } else {
+                showToast('ไม่สามารถโหลดรูปภาพที่เลือกได้ กรุณาลองไฟล์อื่น');
+            }
+            imageUpload.value = '';
+        });
+
+        clearAllBtn.addEventListener('click', () => {
+            questions = [];
+            currentIndex = 0;
+            renderBoard();
+            renderQuestionList();
+            showToast('ลบรูปภาพทั้งหมดแล้ว');
+        });
+
+        // เปิด/ปิดเสียง
+        toggleSoundBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIconOn.classList.toggle('hidden', !soundEnabled);
+            soundIconOff.classList.toggle('hidden', soundEnabled);
+            showToast(soundEnabled ? 'เปิดเสียงเอฟเฟกต์แล้ว' : 'ปิดเสียงเอฟเฟกต์แล้ว');
+        });
+
+        // เต็มจอ
+        fullscreenBtn.addEventListener('click', () => {
+            if (!document.fullscreenElement) {
+                document.documentElement.requestFullscreen().catch(() => {});
+            } else {
+                document.exitFullscreen().catch(() => {});
+            }
+        });
+
+        // ซ่อน/แสดงแผงควบคุม
+        togglePanelBtn.addEventListener('click', () => {
+            const isHidden = controlPanel.classList.toggle('control-panel-hidden');
+            togglePanelText.textContent = isHidden ? 'แสดงแผงควบคุม' : 'ซ่อนแผงควบคุม';
+        });
+
+        // ==========================================
+        // 6. เอฟเฟกต์พลุกระดาษ (Confetti Canvas)
+        // ==========================================
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const ctx = confettiCanvas.getContext('2d');
+        let confettiPieces = [];
+        let confettiAnimating = false;
+
+        function resizeCanvas() {
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function launchConfetti() {
+            const colors = ['#fbbf24', '#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#ec4899', '#ffffff'];
+            for (let i = 0; i < 120; i++) {
+                confettiPieces.push({
+                    x: confettiCanvas.width * 0.5 + (Math.random() - 0.5) * 200,
+                    y: confettiCanvas.height * 0.55,
+                    vx: (Math.random() - 0.5) * 18,
+                    vy: -Math.random() * 18 - 6,
+                    size: Math.random() * 10 + 6,
+                    color: colors[Math.floor(Math.random() * colors.length)],
+                    rotation: Math.random() * 360,
+                    rotationSpeed: (Math.random() - 0.5) * 12,
+                    gravity: 0.35 + Math.random() * 0.15,
+                    life: 1
+                });
+            }
+            if (!confettiAnimating) {
+                confettiAnimating = true;
+                animateConfetti();
+            }
+        }
+
+        function animateConfetti() {
+            ctx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            confettiPieces.forEach((p, idx) => {
+                p.vy += p.gravity;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rotation += p.rotationSpeed;
+                p.life -= 0.008;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate((p.rotation * Math.PI) / 180);
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 4, p.size, p.size / 2);
+                ctx.restore();
+
+                if (p.life <= 0 || p.y > confettiCanvas.height + 50) {
+                    confettiPieces.splice(idx, 1);
+                }
+            });
+
+            if (confettiPieces.length > 0) {
+                requestAnimationFrame(animateConfetti);
+            } else {
+                confettiAnimating = false;
+            }
+        }
+
+        // เริ่มต้นเกมเมื่อโหลดหน้าเสร็จ
+        window.onload = function () {
+            renderBoard();
+            renderQuestionList();
+        };
+    </script>
+</body>
+</html>
