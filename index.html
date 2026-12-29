@@ -328,45 +328,51 @@
                 osc.connect(gain);
                 gain.connect(audioCtx.destination);
                 osc.start(now + idx * 0.09);
-                osc.stop(now + idx * 0.09 + 0.95);
+                osc.stop(now + idx * 0.09 + 0.9);
             });
         }
 
-        // ==========================================
-        // 2. รูปตัวอย่างตั้งต้น (SVG Data URI ทำงานออฟไลน์ 100%)
-        // ==========================================
-        function createSampleSvg(title, subtitle, emoji, bg1, bg2) {
-            const svg = `
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800">
-                <defs>
-                    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" stop-color="${bg1}"/>
-                        <stop offset="100%" stop-color="${bg2}"/>
-                    </linearGradient>
-                </defs>
-                <rect width="800" height="800" fill="url(#bg)"/>
-                <circle cx="400" cy="360" r="240" fill="rgba(255,255,255,0.12)"/>
-                <circle cx="400" cy="360" r="180" fill="rgba(255,255,255,0.18)"/>
-                <text x="400" y="425" font-size="220" text-anchor="middle">${emoji}</text>
-                <text x="400" y="650" font-family="Kanit, sans-serif" font-size="56" font-weight="800" fill="#ffffff" text-anchor="middle">${title}</text>
-                <text x="400" y="710" font-family="Kanit, sans-serif" font-size="30" fill="rgba(255,255,255,0.85)" text-anchor="middle">${subtitle}</text>
-            </svg>`;
-            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
-        }
-
-        // ข้อมูลคำถามทั้งหมด
+        // ข้อมูลคำถามทั้งหมด (ผูกกับไฟล์รูปที่อัปโหลดไว้ในโฟลเดอร์เดียวกันบน GitHub)
         let questions = [
             {
-                id: 'sample-1',
-                src: createSampleSvg('สวัสดีปีใหม่ 2570', 'ตัวอย่างที่ 1 (อัปโหลดรูปจริงได้เลย)', '🎉', '#0f766e', '#115e59'),
-                answer: 'สวัสดีปีใหม่ 2570',
+                id: 'q1',
+                src: '13166.jpg',
+                answer: 'ลุงสันติ',
                 openedTiles: new Set(),
                 isRevealed: false
             },
             {
-                id: 'sample-2',
-                src: createSampleSvg('ของขวัญปีใหม่', 'ตัวอย่างที่ 2 (อัปโหลดรูปจริงได้เลย)', '🎁', '#7c2d12', '#c2410c'),
-                answer: 'กล่องของขวัญปีใหม่',
+                id: 'q2',
+                src: '13165.jpg',
+                answer: 'อาจ๋าย',
+                openedTiles: new Set(),
+                isRevealed: false
+            },
+            {
+                id: 'q3',
+                src: '13164.jpg',
+                answer: 'ยายเขียม',
+                openedTiles: new Set(),
+                isRevealed: false
+            },
+            {
+                id: 'q4',
+                src: '13168.jpg',
+                answer: 'น้องลำใย',
+                openedTiles: new Set(),
+                isRevealed: false
+            },
+            {
+                id: 'q5',
+                src: '13167.jpg',
+                answer: 'น้องพีท',
+                openedTiles: new Set(),
+                isRevealed: false
+            },
+            {
+                id: 'q6',
+                src: '13170.jpg',
+                answer: 'ป้าติ๊ว',
                 openedTiles: new Set(),
                 isRevealed: false
             }
